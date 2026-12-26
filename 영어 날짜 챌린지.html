@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영어 날짜 챌린지</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+        }
+        /* 마이크 활성 시 펄스 애니메이션 */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .mic-pulse {
+            animation: pulse-ring 1.5s infinite ease-in-out;
+        }
+        /* 날짜 등장 애니메이션 */
+        @keyframes pop-in {
+            0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .date-pop {
+            animation: pop-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-2.5 sm:p-4 selection:bg-indigo-500 selection:text-white">
+
+    <!-- 메인 컨테이너 (컴팩트 여백 적용) -->
+    <main class="w-full max-w-md bg-slate-900/95 border border-slate-800 rounded-2xl shadow-2xl p-4 sm:p-5 backdrop-blur-sm">
+        
+        <!-- 1. 상단 헤더: 심플한 제목 -->
+        <header class="text-center mb-3">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                영어 날짜 챌린지
+            </h1>
+        </header>
+
+        <!-- 2. 무작위 날짜 3개 (번호 없음, 한 줄 고정) -->
+        <section aria-label="출제된 날짜" class="bg-slate-950/80 border border-slate-800/80 rounded-xl px-4 py-3 mb-3 space-y-2">
+            <div id="date-1" class="text-xl sm:text-2xl font-black tracking-tight text-slate-300 tabular-nums text-center whitespace-nowrap overflow-hidden">
+                ----년 --월 --일
+            </div>
+            <div class="border-t border-slate-800/70"></div>
+            <div id="date-2" class="text-xl sm:text-2xl font-black tracking-tight text-slate-300 tabular-nums text-center whitespace-nowrap overflow-hidden">
+                ----년 --월 --일
+            </div>
+            <div class="border-t border-slate-800/70"></div>
+            <div id="date-3" class="text-xl sm:text-2xl font-black tracking-tight text-slate-300 tabular-nums text-center whitespace-nowrap overflow-hidden">
+                ----년 --월 --일
+            </div>
+        </section>
+
+        <!-- 3. 컨트롤 행: 왼쪽 [시작] / 오른쪽 [타이머] -->
+        <section class="grid grid-cols-2 gap-2.5 mb-2">
+            <button id="start-btn" type="button" class="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-bold text-base shadow-md shadow-indigo-900/40 transition-all cursor-pointer">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span>시작</span>
+            </button>
+
+            <div id="timer-box" class="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 font-extrabold text-lg sm:text-xl tabular-nums transition-colors select-none">
+                <svg id="timer-icon" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path stroke-linecap="round" d="M12 7v5l3 2"/>
+                </svg>
+                <span id="timer-display">15.0초</span>
+            </div>
+        </section>
+
+        <!-- 타이머 진행 바 (슬림) -->
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-2.5">
+            <div id="timer-bar" class="h-full bg-emerald-400 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+        </div>
+
+        <!-- 마이크 상태 표시줄 (컴팩트) -->
+        <div id="mic-status" class="flex items-center gap-2 bg-slate-950/60 border border-slate-800/70 rounded-lg px-3 py-1.5 mb-2.5 text-xs">
+            <span class="relative flex h-2.5 w-2.5 shrink-0">
+                <span id="mic-pulse-dot" class="hidden absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75 mic-pulse"></span>
+                <span id="mic-core-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-600"></span>
+            </span>
+            <span id="status-text" class="text-slate-400 font-medium truncate">시작 버튼을 눌러주세요.</span>
+        </div>
+
+        <!-- 4. 하단: 정답 확인 버튼 -->
+        <button id="check-btn" type="button" disabled class="w-full flex items-center justify-center gap-1.5 py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed active:scale-[0.98] text-white font-bold text-base shadow-md shadow-emerald-900/30 transition-all cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span>정답 확인</span>
+        </button>
+
+        <!-- AI 발음 평가 결과 영역 (점수 + 영어 피드백) -->
+        <section id="feedback-card" class="hidden mt-3 bg-slate-950/90 border border-indigo-500/30 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="score-badge" class="hidden px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white font-black text-base tabular-nums">
+                        --점
+                    </span>
+                    <h2 class="text-xs font-bold text-indigo-400">발음 평가</h2>
+                </div>
+                <button id="speak-feedback-btn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1 transition-colors cursor-pointer">
+                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                    다시 듣기
+                </button>
+            </div>
+            
+            <!-- 로딩 표시 -->
+            <div id="feedback-loading" class="hidden py-2 text-center text-slate-400 text-xs animate-pulse">
+                채점 및 영어 피드백 생성 중...
+            </div>
+
+            <!-- 영어 피드백 본문 -->
+            <p id="feedback-text" class="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium"></p>
+
+            <!-- 인식된 음성 메모 -->
+            <div id="transcript-box" class="hidden pt-1.5 border-t border-slate-800/80 text-[11px] text-slate-400">
+                <span class="font-semibold text-slate-300">들린 발음:</span> <span id="transcript-text"></span>
+            </div>
+        </section>
+
+        <!-- 메시지 알림 박스 -->
+        <div id="notice-box" class="hidden mt-2.5 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs"></div>
+
+        <!-- 5. 맨 아래: 제한 시간 선택기 (5초 / 10초 / 15초) -->
+        <footer class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-center gap-2">
+            <span class="text-xs text-slate-500 font-medium">제한 시간</span>
+            <div class="inline-flex bg-slate-800/70 p-0.5 rounded-xl border border-slate-700/50" role="group" aria-label="제한 시간 선택">
+                <button type="button" data-time="5" class="time-option px-3 py-1 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all cursor-pointer">5초</button>
+                <button type="button" data-time="10" class="time-option px-3 py-1 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all cursor-pointer">10초</button>
+                <button type="button" data-time="15" class="time-option px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm transition-all cursor-pointer">15초</button>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        // ===========================
+        // 상태 변수 및 DOM 요소 참조
+        // ===========================
+        const apiKey = ""; // Canvas 런타임 환경에서 자동으로 주입됨
+
+        let selectedDuration = 15; // 기본 제한 시간: 15초
+        let timeLeft = 15.0;
+        let timerInterval = null;
+        let isRunning = false;
+        let currentDates = [];
+        let recognizedTranscript = "";
+        let lastFeedbackEnglish = "";
+
+        // Web Speech API 초기화
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let speechSupported = !!SpeechRecognition;
+
+        const dateEls = [
+            document.getElementById('date-1'),
+            document.getElementById('date-2'),
+            document.getElementById('date-3')
+        ];
+        const startBtn = document.getElementById('start-btn');
+        const checkBtn = document.getElementById('check-btn');
+        const timerDisplay = document.getElementById('timer-display');
+        const timerBox = document.getElementById('timer-box');
+        const timerIcon = document.getElementById('timer-icon');
+        const timerBar = document.getElementById('timer-bar');
+        const timeOptionBtns = document.querySelectorAll('.time-option');
+        const statusText = document.getElementById('status-text');
+        const micPulseDot = document.getElementById('mic-pulse-dot');
+        const micCoreDot = document.getElementById('mic-core-dot');
+        const feedbackCard = document.getElementById('feedback-card');
+        const feedbackLoading = document.getElementById('feedback-loading');
+        const feedbackText = document.getElementById('feedback-text');
+        const scoreBadge = document.getElementById('score-badge');
+        const transcriptBox = document.getElementById('transcript-box');
+        const transcriptText = document.getElementById('transcript-text');
+        const speakFeedbackBtn = document.getElementById('speak-feedback-btn');
+        const noticeBox = document.getElementById('notice-box');
+
+        // ===========================
+        // 유틸리티 함수
+        // ===========================
+
+        /**
+         * 사용자에게 부드러운 알림 메시지를 표시 (alert() 미사용)
+         */
+        function showNotice(msg, isError = false) {
+            noticeBox.textContent = msg;
+            noticeBox.classList.remove('hidden', 'bg-amber-500/10', 'border-amber-500/30', 'text-amber-200', 'bg-rose-500/10', 'border-rose-500/30', 'text-rose-200');
+            if (isError) {
+                noticeBox.classList.add('bg-rose-500/10', 'border-rose-500/30', 'text-rose-200');
+            } else {
+                noticeBox.classList.add('bg-amber-500/10', 'border-amber-500/30', 'text-amber-200');
+            }
+        }
+
+        function hideNotice() {
+            noticeBox.classList.add('hidden');
+        }
+
+        /**
+         * 1000년 1월 1일 ~ 2099년 12월 31일 사이의 무작위 날짜 생성
+         */
+        function getRandomDate() {
+            const year = Math.floor(Math.random() * (2099 - 1000 + 1)) + 1000;
+            const month = Math.floor(Math.random() * 12) + 1;
+            // 해당 연/월의 마지막 일수 계산 (윤년 자동 반영)
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const day = Math.floor(Math.random() * daysInMonth) + 1;
+            return {
+                year,
+                month,
+                day,
+                ko: `${year}년 ${month}월 ${day}일`
+            };
+        }
+
+        /**
+         * 타이머 UI 업데이트
+         */
+        function updateTimerUI(seconds) {
+            const clamped = Math.max(0, seconds);
+            timerDisplay.textContent = `${clamped.toFixed(1)}초`;
+            const pct = (clamped / selectedDuration) * 100;
+            timerBar.style.width = `${pct}%`;
+
+            // 남은 시간에 따른 색상 피드백
+            timerBar.classList.remove('bg-emerald-400', 'bg-amber-400', 'bg-rose-500');
+            timerIcon.classList.remove('text-emerald-400', 'text-amber-400', 'text-rose-500');
+            timerBox.classList.remove('border-slate-700', 'border-amber-500/50', 'border-rose-500/60', 'bg-slate-800', 'bg-rose-950/40');
+
+            if (pct <= 25) {
+                timerBar.classList.add('bg-rose-500');
+                timerIcon.classList.add('text-rose-500');
+                timerBox.classList.add('border-rose-500/60', 'bg-rose-950/40');
+            } else if (pct <= 50) {
+                timerBar.classList.add('bg-amber-400');
+                timerIcon.classList.add('text-amber-400');
+                timerBox.classList.add('border-amber-500/50', 'bg-slate-800');
+            } else {
+                timerBar.classList.add('bg-emerald-400');
+                timerIcon.classList.add('text-emerald-400');
+                timerBox.classList.add('border-slate-700', 'bg-slate-800');
+            }
+        }
+
+        /**
+         * 마이크 상태 표시 업데이트
+         */
+        function setMicUI(active, message) {
+            statusText.textContent = message;
+            if (active) {
+                micPulseDot.classList.remove('hidden');
+                micCoreDot.classList.remove('bg-slate-600', 'bg-emerald-500');
+                micCoreDot.classList.add('bg-rose-500');
+            } else {
+                micPulseDot.classList.add('hidden');
+                micCoreDot.classList.remove('bg-rose-500');
+                micCoreDot.classList.add('bg-slate-600');
+            }
+        }
+
+        // ===========================
+        // 음성 인식 (Web Speech API)
+        // ===========================
+        function startSpeechRecognition() {
+            recognizedTranscript = "";
+            if (!speechSupported) {
+                showNotice("현재 브라우저는 음성 인식을 지원하지 않습니다. Chrome이나 Edge 브라우저 사용을 권장합니다.");
+                return;
+            }
+
+            try {
+                if (recognition) {
+                    try { recognition.stop(); } catch (e) {}
+                }
+                recognition = new SpeechRecognition();
+                recognition.lang = 'en-US';
+                recognition.continuous = true;
+                recognition.interimResults = true;
+
+                recognition.onresult = (event) => {
+                    let finalText = "";
+                    let interimText = "";
+                    for (let i = 0; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            finalText += event.results[i][0].transcript + " ";
+                        } else {
+                            interimText += event.results[i][0].transcript;
+                        }
+                    }
+                    recognizedTranscript = (finalText + interimText).trim();
+                };
+
+                recognition.onerror = (event) => {
+                    if (event.error === 'not-allowed') {
+                        showNotice("마이크 권한이 거부되었습니다. 브라우저 설정에서 마이크를 허용해 주세요.", true);
+                    }
+                };
+
+                recognition.start();
+            } catch (err) {
+                showNotice("음성 인식을 시작할 수 없습니다. 마이크 연결을 확인해 주세요.", true);
+            }
+        }
+
+        function stopSpeechRecognition() {
+            if (recognition) {
+                try {
+                    recognition.stop();
+                } catch (e) {}
+            }
+        }
+
+        // ===========================
+        // 타이머 및 게임 제어
+        // ===========================
+        function selectDuration(seconds) {
+            if (isRunning) return;
+            selectedDuration = seconds;
+            timeLeft = seconds;
+            updateTimerUI(seconds);
+
+            timeOptionBtns.forEach(btn => {
+                const val = Number(btn.dataset.time);
+                if (val === seconds) {
+                    btn.className = "time-option px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm transition-all cursor-pointer";
+                } else {
+                    btn.className = "time-option px-3 py-1 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition-all cursor-pointer";
+                }
+            });
+        }
+
+        function startGame() {
+            hideNotice();
+            feedbackCard.classList.add('hidden');
+            scoreBadge.classList.add('hidden');
+            transcriptBox.classList.add('hidden');
+            lastFeedbackEnglish = "";
+
+            // 이전 타이머 정리
+            if (timerInterval) clearInterval(timerInterval);
+
+            // 무작위 날짜 3개 생성 및 표시
+            currentDates = [getRandomDate(), getRandomDate(), getRandomDate()];
+            currentDates.forEach((d, idx) => {
+                const el = dateEls[idx];
+                el.classList.remove('date-pop', 'text-slate-300');
+                void el.offsetWidth; // 리플로우 유도
+                el.textContent = d.ko;
+                el.classList.add('text-white', 'date-pop');
+            });
+
+            // 타이머 시작
+            isRunning = true;
+            timeLeft = selectedDuration;
+            updateTimerUI(timeLeft);
+            checkBtn.disabled = false;
+            setMicUI(true, "듣고 있습니다... 영어로 날짜 3개를 읽어주세요!");
+
+            // 음성 인식 시작
+            startSpeechRecognition();
+
+            const startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                timeLeft = Math.max(0, selectedDuration - elapsed);
+                updateTimerUI(timeLeft);
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    isRunning = false;
+                    stopSpeechRecognition();
+                    setMicUI(false, "시간 종료! '정답 확인'을 눌러보세요.");
+                }
+            }, 50);
+        }
+
+        /**
+         * Web Speech Synthesis를 이용해 영어 피드백을 음성으로 재생
+         */
+        function speakEnglish(text) {
+            if (!('speechSynthesis' in window) || !text) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.95;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /**
+         * Gemini API를 호출하여 발음 평가 (10~100점 점수 + 영어 답변)
+         */
+        async function evaluatePronunciation() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            if (isRunning) {
+                isRunning = false;
+                stopSpeechRecognition();
+            }
+
+            if (currentDates.length !== 3) return;
+
+            setMicUI(false, "채점 중...");
+            feedbackCard.classList.remove('hidden');
+            feedbackLoading.classList.remove('hidden');
+            scoreBadge.classList.add('hidden');
+            feedbackText.textContent = "";
+            transcriptBox.classList.add('hidden');
+
+            const targetDatesText = currentDates.map((d, i) => `${i + 1}. ${d.year}-${d.month}-${d.day}`).join('\n');
+            const userSpoken = recognizedTranscript.trim();
+
+            const systemPrompt = `You are a friendly English pronunciation coach for a date-reading speed game.
+The user read three dates aloud in English before the timer ran out.
+Evaluate how accurately the user pronounced all three dates and assign an integer score between 10 and 100 (e.g., 10, 40, 70, 85, 100). If no speech was detected, give a score of 10.
+Return a JSON object with:
+- "score": integer between 10 and 100
+- "feedback": concise English feedback (2-3 sentences) praising what they got right, noting any mistakes, and naturally speaking the 3 dates in English so the user can hear the correct pronunciation.`;
+
+            const userQuery = `Target dates:\n${targetDatesText}\n\nWhat the speech recognizer heard:\n"${userSpoken || '(no speech detected)'}"`;
+
+            try {
+                const result = await callGeminiJsonWithRetry(systemPrompt, userQuery);
+                const score = Math.min(100, Math.max(10, Number(result.score) || 10));
+                const feedback = result.feedback || "Good try! Keep practicing.";
+
+                lastFeedbackEnglish = feedback;
+                feedbackLoading.classList.add('hidden');
+
+                // 점수 배지 색상 및 표시
+                scoreBadge.textContent = `${score}점`;
+                scoreBadge.classList.remove('hidden', 'bg-emerald-600', 'bg-indigo-600', 'bg-amber-600', 'bg-rose-600');
+                if (score >= 85) scoreBadge.classList.add('bg-emerald-600');
+                else if (score >= 60) scoreBadge.classList.add('bg-indigo-600');
+                else if (score >= 40) scoreBadge.classList.add('bg-amber-600');
+                else scoreBadge.classList.add('bg-rose-600');
+
+                feedbackText.textContent = feedback;
+
+                if (userSpoken) {
+                    transcriptText.textContent = userSpoken;
+                    transcriptBox.classList.remove('hidden');
+                }
+
+                setMicUI(false, "평가 완료! '시작'을 눌러 다시 도전해 보세요.");
+                speakEnglish(feedback);
+            } catch (error) {
+                feedbackLoading.classList.add('hidden');
+                const fallbackScore = userSpoken ? 50 : 10;
+                const fallbackMsg = userSpoken
+                    ? "Great effort! I heard your attempt, though the evaluator is temporarily unavailable. Try another round!"
+                    : "No speech was detected. Please check your microphone and try again!";
+                scoreBadge.textContent = `${fallbackScore}점`;
+                scoreBadge.classList.remove('hidden', 'bg-emerald-600', 'bg-indigo-600', 'bg-amber-600', 'bg-rose-600');
+                scoreBadge.classList.add(fallbackScore >= 50 ? 'bg-amber-600' : 'bg-rose-600');
+                lastFeedbackEnglish = fallbackMsg;
+                feedbackText.textContent = fallbackMsg;
+                setMicUI(false, "네트워크 오류로 간략 결과를 표시했습니다.");
+                speakEnglish(fallbackMsg);
+            }
+        }
+
+        /**
+         * 지수 백오프를 적용한 Gemini API JSON 구조화 응답 호출
+         */
+        async function callGeminiJsonWithRetry(systemPrompt, userQuery, retries = 3) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            score: { type: "INTEGER" },
+                            feedback: { type: "STRING" }
+                        },
+                        propertyOrdering: ["score", "feedback"]
+                    }
+                }
+            };
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < retries; attempt++) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return JSON.parse(text);
+                    throw new Error("Empty response");
+                } catch (err) {
+                    if (attempt === retries - 1) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // ===========================
+        // 이벤트 리스너 등록
+        // ===========================
+        timeOptionBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectDuration(Number(btn.dataset.time));
+            });
+        });
+
+        startBtn.addEventListener('click', startGame);
+        checkBtn.addEventListener('click', evaluatePronunciation);
+        speakFeedbackBtn.addEventListener('click', () => {
+            speakEnglish(lastFeedbackEnglish);
+        });
+
+        // 초기 타이머 표시 (15초)
+        updateTimerUI(selectedDuration);
+    </script>
+</body>
+</html>
